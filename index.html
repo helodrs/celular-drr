@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Celular DR</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;background:#1d1830}
+#phone{--bg:#f1eff6;--card:#fff;--tx:#17141f;--ac:#7457e8;--fs:15px;position:relative;width:100%;height:100%;height:100dvh;overflow:hidden;color:var(--tx);font-size:var(--fs);user-select:none}
+#phone.dark{--bg:#000;--card:#1d1b24;--tx:#f4f2fa}
+@media(min-width:600px){#phone{width:390px;height:min(844px,94vh);border:11px solid #050507;border-radius:54px;box-shadow:0 0 0 2px #77738a,0 30px 70px #0008}}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+.full{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(34px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));background-size:cover;background-position:center}
+.app{background:var(--bg);animation:open .25s}
+@keyframes open{from{transform:scale(.85);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.bar{position:absolute;z-index:5;top:env(safe-area-inset-top);left:0;right:0;display:flex;justify-content:space-between;padding:6px 14px;font-weight:600;font-size:13px}
+.wall{color:#fff;text-shadow:0 1px 4px #0008}
+.scroll{flex:1;overflow:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:6px 0 12px;gap:8px}
+h1{font-size:1.7em}
+.link{color:var(--ac);font-weight:600;padding:6px}
+.card{background:var(--card);border-radius:16px;padding:4px 14px;margin-bottom:12px}
+.row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid #8883}
+.row:last-child{border:0}
+.row small{display:block;opacity:.6}
+.av{width:42px;height:42px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;object-fit:cover;flex:none}
+.pages{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.grid{min-width:100%;scroll-snap-align:start;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;gap:18px 8px;padding-top:12px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;touch-action:pan-x;-webkit-touch-callout:none}
+.ic i{width:58px;height:58px;border-radius:var(--rad,15px);display:grid;place-items:center;font-style:normal;font-size:28px;color:#fff}
+.ic svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.8}
+.dots{display:flex;justify-content:center;gap:2px}
+.dots button{width:18px;height:18px;font-size:9px}
+.glass{background:#fff3;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:28px;padding:12px}
+.dock{display:flex;justify-content:space-around;min-height:82px}
+.dock span{display:none}
+.home{position:absolute;z-index:6;bottom:calc(5px + env(safe-area-inset-bottom));left:30%;width:40%;height:14px}
+.home:after{content:"";display:block;height:5px;margin-top:5px;border-radius:5px;background:#999}
+.sheet{position:absolute;inset:0;z-index:8;background:#0007;backdrop-filter:blur(12px);display:flex;flex-direction:column;justify-content:flex-end}
+.sheet>div{background:var(--bg);color:var(--tx);border-radius:26px 26px 0 0;padding:16px;max-height:90%;overflow:auto}
+label{display:block;margin:9px 0;font-size:.85em}
+input,select,textarea{display:block;width:100%;margin-top:3px;padding:10px;border:1px solid #8885;border-radius:10px;background:var(--card);user-select:text}
+.btn{display:block;width:100%;background:var(--ac);color:#fff;border-radius:13px;padding:12px;margin-top:9px;font-weight:600}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20}
+[hidden]{display:none!important}
+#toast{position:absolute;z-index:21;top:60px;left:20px;right:20px;background:#222e;color:#fff;border-radius:14px;padding:12px}
+#toast:empty{display:none}
+.msg{width:fit-content;max-width:82%;background:var(--card);padding:8px 12px;border-radius:18px;margin:5px 0;overflow-wrap:anywhere;cursor:pointer}.msg.me{margin-left:auto;background:var(--ac);color:#fff}.msg small{opacity:.7;font-size:.7em}.pic{width:100%;border-radius:12px;display:block}
+</style></head><body>
+<div id="phone"><div id="bar" class="bar"></div><main id="view"></main><button class="home" data-a="home" aria-label="Início"></button><div id="modal"></div><div id="dim"></div><div id="toast" role="status"></div></div>
+<input type="file" id="file" hidden accept=".json">
+<script>
+const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const color=(c,d)=>/^#[0-9a-f]{6}$/i.test(c)?c:d;
+const F=(k,l,t='text',o)=>({k,l,t,o});
+const PERFIL=[F('dr','Nome da DR'),F('nome','Nome completo'),F('apelido','Apelido'),F('artistico','Nome artístico'),F('nasc','Data de nascimento','date'),F('idade','Idade na DR (vazio calcula)','number'),F('nacao','Nacionalidade'),F('cidade','Cidade'),F('pais','País'),F('prof','Profissão'),F('bio','Biografia pública','textarea'),F('privado','Notas privadas (só no editor)','textarea'),F('tel','Número fictício'),F('email','E-mail fictício'),F('idioma','Idioma principal'),F('fuso','Fuso horário (informativo)'),F('agora','Data e hora atuais na DR','datetime-local'),F('foto','Foto de perfil','file')];
+const CONTATO=[F('nome','Nome completo'),F('artistico','Nome artístico'),F('apelido','Apelidos'),F('foto','Foto','file'),F('tel','Telefone fictício'),F('email','E-mail fictício'),F('nasc','Aniversário','date'),F('nacao','Nacionalidade'),F('prof','Profissão'),F('rel','Relação comigo','select',['','Amigo','Família','Trabalho','Parceiro','Outro']),F('fav','Favorito','select',['Não','Sim']),F('redes','Redes sociais'),F('bio','Biografia pública','textarea'),F('privado','Notas privadas','textarea')];
+const COL={contatos:{t:'Contatos',f:CONTATO},notas:{t:'Notas',f:[F('nome','Título'),F('pasta','Pasta'),F('fav','Fixada','select',['Não','Sim']),F('bio','Texto','textarea'),F('foto','Imagem','file')]},
+registros:{t:'Universo',f:[F('tipo','Tipo','select',['Pessoa','Grupo','Empresa','Filme','Música','Evento','Lugar','Notícia','Jogo','Livro']),F('nome','Nome ou título'),F('data','Data na DR','date'),F('bio','Descrição','textarea'),F('relacao','Pessoas relacionadas'),F('contador','Seguidores, visualizações etc.'),F('foto','Imagem','file'),F('privado','Notas privadas','textarea')]},
+avisos:{t:'Notificações',f:[F('app','Aplicativo','select',['Mensagens','WhatsApp','Instagram','Twitter','E-mail','Telefone','Calendário']),F('nome','Título'),F('bio','Conteúdo','textarea'),F('quando','Aparece em (hora da DR)','datetime-local')]}};
+const APPS={contatos:['Contatos','#8b8794','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-9 15-9 16 0"/>'],notas:['Notas','#e3a21a','<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>'],central:['Central','#7457e8','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>'],ajustes:['Ajustes','#555968','<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="3 2.5" stroke-width="4"/>'],avisos:['Avisos','#e0485a','<path d="M6 17V10a6 6 0 0 1 12 0v7l2 1H4zM10 21h4"/>']};
+let meta,S,view='lock',recent=[],query='',edit=null,page=0,organize=false,db,mem={};
+const blank=p=>mig({perfil:p,offset:0,media:{},contatos:[],notas:[],registros:[],avisos:[],cfg:{tema:'auto',cor:'#7457e8',wall:'#514080',fonte:15,rad:15,brilho:100,volume:60,wifi:true,aviao:false},ordem:Object.keys(APPS).filter(k=>k!=='universo'),dock:['contatos','ajustes'],ocultos:[],ap:{}});
+const now=()=>new Date(Date.now()+S.offset);
+function toast(m){$('#toast').textContent=m;setTimeout(()=>$('#toast').textContent='',3500)}
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const store=m=>db.transaction('dr',m).objectStore('dr');
+const get=async id=>db?req(store('readonly').get(id)):mem[id];
+async function put(id,v){mem[id]=v;if(!db)return;try{const t=db.transaction('dr','readwrite');t.objectStore('dr').put(v,id);await new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error)})}catch(e){toast('Não foi possível salvar. Libere espaço e exporte um backup.')}}
+function saveMeta(){try{localStorage.setItem('drMeta',JSON.stringify(meta))}catch(e){toast('Este navegador não permite salvar aqui.')}}
+const save=()=>put(meta.atual,S);
+const img=(id,n,c='av')=>S.media[id]?.startsWith('data:image/')?`<img class="${c}" src="${esc(S.media[id])}" alt="">`:`<span class="${c}">${esc((n||'?')[0])}</span>`;
+const btn=(a,t,id='',c='btn')=>`<button type="button" class="${c}" data-a="${a}" data-id="${esc(id)}">${t}</button>`;
+const field=(f,v)=>`<label>${f.l}${f.t==='textarea'?`<textarea name="${f.k}" rows="3">${esc(v)}</textarea>`:f.t==='select'?`<select name="${f.k}">${f.o.map(o=>{const [a,b]=[].concat(o,o);return `<option value="${esc(a)}" ${a===v?'selected':''}>${b}</option>`}).join('')}</select>`:`<input name="${f.k}" type="${f.t}" ${f.t==='file'?'accept="image/*"':`value="${esc(v)}"`}>`}</label>`;
+let onSave;
+function form(title,fields,data,cb,extra=''){onSave={fields,data,cb};$('#modal').innerHTML=`<div class="sheet"><div><header><h1>${title}</h1>${S?btn('close','Fechar','','link'):''}</header><form>${fields.map(f=>field(f,data[f.k])).join('')}<button class="btn">Salvar</button></form>${extra}</div></div>`}
+function sheet(h){$('#modal').innerHTML=`<div class="sheet"><div>${h}${btn('close','Fechar','','link')}</div></div>`}
+function ask(msg,cb){onSave={cb};sheet(`<p>${esc(msg)}</p>${btn('yes','Confirmar')}`)}
+const shrink=file=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(file);i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};i.onerror=no;i.src=u});
+document.addEventListener('submit',async e=>{e.preventDefault();const {fields,data,cb}=onSave,fd=new FormData(e.target),out={...data},files={};
+try{for(const f of fields){if(f.t!=='file')out[f.k]=fd.get(f.k);else{const x=fd.get(f.k);if(x&&x.size)files[f.k]=await shrink(x)}}}catch(err){return toast('Imagem não reconhecida. Use JPG ou PNG.')}
+cb(out,files)});
+function addMedia(out,files){for(const k in files){const id=uid();S.media[id]=files[k];out[k]=id}}
+function setup(first){const old=S;if(first)S=null;form(first?'Criar meu celular':'Nova DR',PERFIL,{idioma:'Português'},async(p,files)=>{S=blank(p);addMedia(p,files);if(p.agora)S.offset=new Date(p.agora)-Date.now();
+S.contatos=[{id:uid(),nome:'Luna Vasconcelos',apelido:'Lu',rel:'Amigo',prof:'Fotógrafa',tel:'+00 90000-0001',fav:'Sim',bio:'Contato de exemplo'}];
+S.avisos=[{id:uid(),app:'Mensagens',nome:'Luna',bio:'Bem-vinda à sua nova realidade ✨'}];
+const id=uid();meta.perfis.push({id,nome:p.dr||p.nome||'Minha DR'});meta.atual=id;saveMeta();await save();$('#modal').innerHTML='';view='lock';recent=[];render()});if(!first)S=old}
+const visible=()=>S.avisos.filter(a=>!a.quando||new Date(a.quando)<=now());
+const icon=k=>{const [n,c,p]=APPS[k],o=S.ap[k]||{};return `<button class="ic" data-a="open" data-id="${k}"><i style="background:${color(o.cor,c)}">${o.emoji?esc(o.emoji):`<svg viewBox="0 0 24 24">${p}</svg>`}</i><span>${esc(o.nome||n)}</span></button>`};
+function bar(){const c=S.cfg,d=now();$('#bar').innerHTML=`<button data-a="notif">${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</button><button data-a="cc" aria-label="Central de Controle">${c.aviao?'✈':'▂▄▆ '+(c.wifi?'Wi-Fi':'')} 🔋87%</button>`;$('#bar').className='bar'+(['lock','home'].includes(view)?' wall':'')}
+function render(){const c=S.cfg,ph=$('#phone');ph.classList.toggle('dark',c.tema==='escuro'||c.tema==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);ph.style.setProperty('--ac',color(c.cor,'#7457e8'));ph.style.setProperty('--fs',+c.fonte+'px');ph.style.setProperty('--rad',+c.rad+'px');$('#dim').style.opacity=(100-c.brilho)/140;bar();
+const wall=S.media[c.wallImg]?.startsWith('data:image/')?`url(${S.media[c.wallImg]})`:`linear-gradient(165deg,${color(c.wall,'#514080')},#171229)`,v=$('#view');
+if(view==='lock'){const d=now();v.innerHTML=`<div class="full wall" style="background-image:${esc(wall)};text-align:center"><p>${d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><div style="font-size:84px;font-weight:200">${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div><div class="scroll">${visible().slice(-4).reverse().map(a=>`<div class="glass" style="margin:8px 0;text-align:left"><b>${esc(a.app)}: ${esc(a.nome)}</b><br>${esc(a.bio)}</div>`).join('')}</div>${btn('home','Desbloquear','','glass')}</div>`;return}
+if(view==='home'){const list=S.ordem.filter(k=>APPS[k]&&!S.ocultos.includes(k)&&!S.dock.includes(k)),pages=[];for(let i=0;i<Math.max(1,list.length);i+=16)pages.push(list.slice(i,i+16));if(pages.length<2)pages.push([]);
+v.innerHTML=`<div class="full wall" style="background-image:${esc(wall)}">${btn('organize',organize?'Concluir':'Organizar','','link wall')}<div class="pages">${pages.map((p,i)=>`<div class="grid">${p.map(icon).join('')}${i?`<p style="grid-column:1/-1;text-align:center">${esc(S.perfil.dr)}</p>`:''}</div>`).join('')}</div><div class="dots">${pages.map((p,i)=>btn('page',i===page?'●':'○',i,'')).join('')}</div>${btn('recent','Apps recentes','','link wall')}<div class="glass dock">${S.dock.filter(k=>APPS[k]).map(icon).join('')}</div></div>`;const pg=$('.pages');pg.scrollLeft=page*pg.clientWidth;pg.onscroll=()=>{const n=Math.round(pg.scrollLeft/pg.clientWidth);if(n!==page){page=n;document.querySelectorAll('.dots button').forEach((b,i)=>b.textContent=i===n?'●':'○')}};return}
+let body='',title=APPS[view][0],add='';
+if(view==='ajustes')body=`<div class="card">${[['perfil','Informações pessoais'],['visual','Aparência e sons'],['apps','Aplicativos ocultos'],['drs','Alternar entre DRs'],['central','Editor do universo'],['export','Exportar backup'],['import','Importar backup'],['usage','Armazenamento'],['reset','Restaurar aparência'],['wipe','Apagar esta DR']].map(([a,t])=>btn(a,t,'','row')).join('')}</div>`;
+else if(view==='central')body=`<div class="card">${Object.keys(COL).map(k=>btn('open',`${COL[k].t} (${S[k].length})`,k==='registros'?'universo':k,'row')).join('')}</div>`;
+else{const k=view==='universo'?'registros':view;title=COL[k].t;add=btn('new','Adicionar',k,'link');body=`<input id="q" placeholder="Pesquisar" value="${esc(query)}" aria-label="Pesquisar"><div class="card" id="list" style="margin-top:12px">${rows(k)}</div>`}
+v.innerHTML=`<div class="full app"><header>${btn('home','Voltar','','link')}<h1>${esc(title)}</h1>${add||'<span></span>'}</header><div class="scroll">${body}</div></div>`}
+APPS.universo=['Universo','#333',''];
+function rows(k){const q=norm(query),l=S[k].filter(r=>norm([r.nome,r.artistico,r.apelido,r.tipo,r.bio,r.pasta].join(' ')).includes(q)).sort((a,b)=>(b.fav==='Sim')-(a.fav==='Sim')||String(a.nome).localeCompare(b.nome));return l.map(r=>`<button class="row" data-a="item" data-id="${k}:${esc(r.id)}">${img(r.foto,r.nome)}<span>${r.fav==='Sim'?'★ ':''}${esc(r.nome||r.artistico||'Sem nome')}<small>${esc(r.tipo||r.rel||r.pasta||r.app||'')}</small></span></button>`).join('')||'<p style="padding:14px 0">Nada encontrado. Toque em Adicionar para criar.</p>'}
+function editor(k,r){form(COL[k].t,COL[k].f,r,(out,files)=>{addMedia(out,files);out.id||=uid();const i=S[k].findIndex(x=>x.id===out.id);i<0?S[k].push(out):S[k][i]=out;done()},r.id?btn('dup','Duplicar',k+':'+r.id)+btn('del','Excluir',k+':'+r.id):'')}
+function done(){$('#modal').innerHTML='';save();render()}
+function open(k){if(k==='avisos'||APPS[k]){view=k;query='';if(k!=='universo')recent=[k,...recent.filter(x=>x!==k)];$('#modal').innerHTML='';render()}}
+function menu(k){edit=k;sheet(`<h1>${esc(S.ap[k]?.nome||APPS[k][0])}</h1>${btn('left','Mover para antes')}${btn('right','Mover para depois')}${btn('dock',S.dock.includes(k)?'Tirar do dock':'Colocar no dock')}${btn('style','Editar ícone')}${k==='ajustes'?'':btn('hide','Ocultar da tela inicial')}`)}
+const move=d=>{const l=S.dock.includes(edit)?S.dock:S.ordem,i=l.indexOf(edit),j=i+d;if(l[j]){[l[i],l[j]]=[l[j],l[i]];done()}};
+const A={
+home(){view='home';$('#modal').innerHTML='';render()},close(){$('#modal').innerHTML=''},yes(){onSave.cb()},
+open(k){organize&&view==='home'?menu(k):open(k)},organize(){organize=!organize;render()},page(i){page=+i;render()},
+recent(){sheet(`<h1>Recentes</h1>${recent.map(k=>`<div class="row">${btn('open',esc(APPS[k][0]),k,'link')}${btn('drop','Encerrar',k,'link')}</div>`).join('')||'<p>Nenhum app aberto.</p>'}`)},drop(k){recent=recent.filter(x=>x!==k);A.recent()},
+left(){move(-1)},right(){move(1)},hide(){S.ocultos.push(edit);S.dock=S.dock.filter(x=>x!==edit);done()},
+dock(){if(S.dock.includes(edit))S.dock=S.dock.filter(x=>x!==edit);else if(S.dock.length<4)S.dock.push(edit);else return toast('O dock comporta 4 apps.');done()},
+style(){form('Editar ícone',[F('nome','Nome'),F('emoji','Emoji (opcional)'),F('cor','Cor','color')],{cor:APPS[edit][1],...S.ap[edit]},o=>{S.ap[edit]=o;done()})},
+apps(){sheet(`<h1>Ocultos</h1>${S.ocultos.map(k=>btn('show','Mostrar '+APPS[k][0],k)).join('')||'<p>Nenhum app oculto.</p>'}`)},show(k){S.ocultos=S.ocultos.filter(x=>x!==k);done()},
+new(k){editor(k,{})},item(v){const [k,id]=v.split(':');editor(k,S[k].find(x=>x.id===id))},
+dup(v){const [k,id]=v.split(':'),r=S[k].find(x=>x.id===id);S[k].push({...r,id:uid(),nome:r.nome+' (cópia)'});done()},
+del(v){const [k,id]=v.split(':');ask('Excluir este item definitivamente?',()=>{S[k]=S[k].filter(x=>x.id!==id);done()})},
+cc(){const c=S.cfg;sheet(`<h1>Controle</h1>${['brilho','volume'].map(k=>`<label>${k}<input type="range" data-r="${k}" min="${k==='brilho'?20:0}" max="100" value="${+c[k]}"></label>`).join('')}${btn('wifi','Wi-Fi: '+(c.wifi?'ligado':'desligado'))}${btn('aviao','Modo avião: '+(c.aviao?'ligado':'desligado'))}${btn('dark','Alternar modo escuro')}<p><small>Controles simulados.</small></p>`)},
+wifi(){S.cfg.wifi=!S.cfg.wifi;save();bar();A.cc()},aviao(){S.cfg.aviao=!S.cfg.aviao;S.cfg.wifi=!S.cfg.aviao;save();bar();A.cc()},dark(){S.cfg.tema=$('#phone').classList.contains('dark')?'claro':'escuro';save();render();A.cc()},
+notif(){sheet(`<h1>Notificações</h1>${visible().reverse().map(a=>`<div class="card"><div class="row"><span><b>${esc(a.app)}: ${esc(a.nome)}</b><small>${esc(a.bio)}</small>${a.lida?'<small>Lida</small>':btn('read','Marcar como lida',a.id,'link')}${btn('rm','Apagar',a.id,'link')}</span></div></div>`).join('')||'<p>Sem notificações.</p>'}`)},
+read(id){S.avisos.find(a=>a.id===id).lida=true;save();A.notif()},rm(id){S.avisos=S.avisos.filter(a=>a.id!==id);save();A.notif();if(view==='lock')render()},
+perfil(){const p=S.perfil;form('Perfil',PERFIL,p,(o,f)=>{addMedia(o,f);if(o.agora!==p.agora&&o.agora)S.offset=new Date(o.agora)-Date.now();S.perfil=o;meta.perfis.find(x=>x.id===meta.atual).nome=o.dr||o.nome||'Minha DR';saveMeta();done()},`<p>${img(p.foto,p.nome)} Idade na DR: ${esc(p.idade||(p.nasc?Math.floor((now()-new Date(p.nasc))/31557600000):'não informada'))}</p>`)},
+visual(){form('Aparência',[F('tema','Tema','select',['auto','claro','escuro']),F('cor','Cor de destaque','color'),F('wall','Cor do papel de parede','color'),F('wallImg','Foto de papel de parede','file'),F('fonte','Tamanho da fonte','number'),F('rad','Arredondamento dos ícones (0 a 29)','number'),F('volume','Volume','number')],S.cfg,(o,f)=>{addMedia(o,f);o.fonte=Math.min(20,Math.max(12,+o.fonte||15));S.cfg=o;done()},btn('nowall','Remover foto do papel de parede'))},
+nowall(){delete S.cfg.wallImg;done()},
+reset(){ask('Restaurar aparência e organização? Seus dados serão mantidos.',()=>{const b=blank({});Object.assign(S,{cfg:b.cfg,ordem:b.ordem,dock:b.dock,ocultos:[],ap:{}});done()})},
+drs(){sheet(`<h1>Minhas DRs</h1>${meta.perfis.map(p=>btn('use',esc(p.nome)+(p.id===meta.atual?' ✓':''),p.id)).join('')}${btn('newdr','Criar outra DR')}`)},newdr(){setup()},
+async use(id){const d=await get(id);if(!d)return toast('Dados desta DR não encontrados.');S=mig(d);meta.atual=id;saveMeta();recent=[];view='lock';A.close();render()},
+wipe(){ask('Apagar esta DR e todos os dados dela? Exporte um backup antes.',async()=>{const id=meta.atual;if(db)await req(store('readwrite').delete(id));delete mem[id];meta.perfis=meta.perfis.filter(p=>p.id!==id);meta.atual=meta.perfis[0]?.id;saveMeta();A.close();if(meta.atual)A.use(meta.atual);else{$('#view').innerHTML='';setup(true)}})},
+async usage(){const e=await navigator.storage?.estimate?.();sheet(`<h1>Armazenamento</h1><p>${e?(e.usage/1048576).toFixed(1)+' MB usados de '+(e.quota/1048576).toFixed(0)+' MB':'O navegador não informa o uso.'}</p>`)},
+async export(){const dados={};for(const p of meta.perfis)dados[p.id]=await get(p.id);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'dr-phone',v:1,meta,dados})],{type:'application/json'}));a.download='backup-dr.json';a.click()},
+import(){$('#file').click()}
+};
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let b;try{b=JSON.parse(await f.text());b.meta.perfis.forEach(p=>{const d=b.dados[p.id];if(d?.ordem)mig(d)});const ok=b.app==='dr-phone'&&b.v===1&&b.meta.perfis.length&&b.meta.perfis.every(p=>{const d=b.dados[p.id];return d&&d.perfil&&d.cfg&&d.media&&d.ap&&[...Object.keys(COL),'ordem','dock','ocultos'].every(k=>Array.isArray(d[k]))});if(!ok)throw 0}catch(x){return toast('Este arquivo não é um backup válido.')}
+const run=async replace=>{for(const p of b.meta.perfis){let d=b.dados[p.id];const old=await get(p.id);if(!replace&&old){for(const k in COL)d[k]=[...new Map([...old[k],...d[k]].map(r=>[r.id,r])).values()];mig(old);for(const k of ['conversas','posts'])d[k]=[...new Map([...old[k],...d[k]].map(r=>[r.id,r])).values()];d.social={...old.social,...d.social};d.media={...old.media,...d.media}}await put(p.id,d)}
+if(replace){for(const p of meta.perfis)if(!b.dados[p.id]){delete mem[p.id];if(db)await req(store('readwrite').delete(p.id))}meta.perfis=b.meta.perfis}else meta.perfis=[...new Map([...meta.perfis,...b.meta.perfis].map(p=>[p.id,p])).values()];A.use(replace?b.meta.perfis[0].id:meta.atual)};
+onSave={cb:()=>run(true),merge:()=>run(false)};sheet(`<h1>Importar backup</h1>${btn('merge','Mesclar com meus dados')}${btn('yes','Substituir tudo')}`)};
+A.merge=()=>onSave.merge();
+// ETAPA 2: mensagens e redes sociais
+Object.assign(APPS,{msg:['Mensagens','#2fbf5b','<path d="M4 5h16v11H11l-5 4v-4H4z"/>'],wa:['WhatsApp','#128c7e','<circle cx="12" cy="12" r="9"/><path d="M8 8c0 5 3 8 8 8l1-3-3-1-1 1-3-3 1-1-1-3z"/>'],ig:['Instagram','#c13584','<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/>'],tw:['Twitter','#111318','<path d="M5 4l14 16M19 4L5 20"/>']});
+const NOVOS=['msg','wa','ig','tw'];
+function mig(d){d.conversas||=[];d.posts||=[];d.social||={};for(const k of NOVOS)if(!d.ordem.includes(k))d.ordem.push(k);return d}
+let chat=null,prof=null,sec='',as='eu',reply=null,q2='';
+const loc=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const pessoa=id=>id==='eu'?S.perfil:S.contatos.find(c=>c.id===id)||{nome:'Contato'};
+const who=id=>{const p=pessoa(id);return (id==='eu'?p.artistico||p.apelido||p.nome:p.nome||p.artistico)||'Eu'};
+const av=id=>img(pessoa(id).foto,who(id));
+const soc=id=>S.social[id]||{};
+const arroba=id=>'@'+(soc(id).arroba||norm(who(id)).replace(/\W/g,''));
+const gente=()=>['eu',...S.contatos.map(c=>c.id)].map(i=>[i,esc(who(i))]);
+const pic=id=>id?img(id,'','pic'):'';
+const passou=x=>!x.quando||new Date(x.quando)<=now();
+const hora=q=>q?new Date(q).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const conv=()=>S.conversas.find(c=>c.id===chat);
+const titulo=c=>c.nome||c.membros.map(who).join(', ')||'Conversa';
+const lk=(a,t,id)=>btn(a,t,id,'link');
+function chatList(app){return lk('newchat','Nova conversa',app)+'<div class="card">'+(S.conversas.filter(c=>c.app===app).map(c=>{const m=c.msgs.filter(passou).at(-1);return btn('chat',`${c.foto?img(c.foto):av(c.membros[0])}<span>${esc(titulo(c))}<small>${esc(m?m.tx||'Foto':'Sem mensagens')}</small></span>`,c.id,'row')}).join('')||'<p style="padding:12px 0">Nenhuma conversa ainda.</p>')+'</div>'}
+function bubble(m,c){const eu=m.de==='eu',r=c.msgs.find(x=>x.id===m.resp);return `<div class="msg ${eu?'me':''}" data-a="msgmenu" data-id="${esc(m.id)}">${c.membros.length>1&&!eu?`<b>${esc(who(m.de))}</b><br>`:''}${m.enc?'<small>Encaminhada</small><br>':''}${r?`<small>↪ ${esc(r.tx)}</small><br>`:''}${pic(m.midia)}${esc(m.tx)}<small> ${m.fix?'📌 ':''}${hora(m.quando)} ${eu?esc(m.status||'Entregue'):''} ${passou(m)?'':'(agendada)'}</small>${m.reac?` <span>${esc(m.reac)}</span>`:''}</div>`}
+function postCard(p){const n=(p.likes|0)+(p.liked?1:0),total=(p.votos||[]).reduce((a,b)=>a+b,0),orig=S.posts.find(x=>x.id===p.cita);return `<div class="card" style="padding:12px"><button class="row" data-a="prof" data-id="${esc(p.autor)}">${av(p.autor)}<span>${esc(who(p.autor))}<small>${esc(arroba(p.autor))} ${hora(p.quando)} ${esc(p.local)}</small></span></button>${pic(p.foto)}<p style="white-space:pre-wrap;margin:8px 0">${esc(p.tx)}</p>${orig?`<div class="glass"><b>${esc(who(orig.autor))}</b><br>${esc(orig.tx)}</div>`:''}${(p.enquete||[]).map((o,i)=>btn('vote',`${esc(o)} ${total?Math.round((p.votos[i]||0)*100/total)+'%':''}`,p.id+':'+i)).join('')}<div>${lk('like',(p.liked?'♥ ':'♡ ')+n,p.id)}${lk('coment','Comentar '+p.coments.length,p.id)}${p.app==='tw'?lk('repost',(p.rep?'Repostado ':'Repostar ')+((p.reps|0)+(p.rep?1:0)),p.id)+lk('quote','Citar',p.id):''}${lk('saved',p.saved?'Salvo':'Salvar',p.id)}${lk('editpost','Editar',p.id)}</div>${p.coments.map(c=>`<p><b>${esc(who(c.de))}</b> ${esc(c.tx)}</p>`).join('')}</div>`}
+function feed(){const app=view;let l=S.posts.filter(p=>p.app===app&&passou(p));
+if(prof)l=l.filter(p=>p.autor===prof);
+if(sec==='salvos')l=l.filter(p=>p.saved);
+const q=norm(q2);if(q)l=l.filter(p=>norm([p.tx,who(p.autor),arroba(p.autor),p.local].join(' ')).includes(q));
+return l.sort((a,b)=>new Date(b.quando)-new Date(a.quando)).map(postCard).join('')||'<p>Nenhuma publicação. Toque em Publicar.</p>'}
+function stories(tipo){return '<div style="display:flex;gap:10px;overflow:auto">'+lk('newstory','+ Novo',tipo)+S.posts.filter(p=>p.app===tipo&&passou(p)&&(p.destaque==='Sim'||now()-new Date(p.quando)<(+p.horas||24)*36e5)).map(p=>btn('story',av(p.autor)+`<br><small>${p.destaque==='Sim'?'★ ':''}${esc(who(p.autor))}</small>`,p.id,'')).join('')+'</div>'}
+const base=render;
+render=function(){if(!NOVOS.includes(view))return base();bar();$('#bar').className='bar';
+const c=chat&&conv(),social=view==='ig'||view==='tw';let body,foot='',right='<span></span>',bg='';
+if(c){const fix=c.msgs.find(m=>m.fix&&passou(m));right=lk('chatopt','Opções');if(S.media[c.fundo]?.startsWith('data:image/'))bg=`background-image:url(${esc(S.media[c.fundo])})`;
+body=(fix?`<div class="card">📌 ${esc(fix.tx)}</div>`:'')+[...c.msgs].sort((a,b)=>new Date(a.quando)-new Date(b.quando)).map(m=>bubble(m,c)).join('');
+if(!['eu',...c.membros].includes(as))as='eu';
+foot=`${reply?lk('noreply','Cancelar resposta'):''}<div style="display:flex;gap:6px"><select id="as" style="width:35%" aria-label="Enviar como">${['eu',...c.membros].map(i=>`<option value="${esc(i)}" ${i===as?'selected':''}>${esc(i==='eu'?'Eu':who(i))}</option>`).join('')}</select><input id="tx" placeholder="Mensagem" aria-label="Mensagem">${lk('send','Enviar')}</div><div>${lk('more','Foto, data ou status')}${lk('script','Escrever conversa')}</div>`}
+else if(!social){body=(view==='wa'?stories('status'):'')+chatList(view)}
+else if(sec==='dm')body=chatList(view+'d');
+else{right=lk('newpost','Publicar');const tags={};S.posts.forEach(p=>p.app===view&&passou(p)&&(p.tx||'').match(/#[\p{L}\d_]+/gu)?.forEach(t=>tags[t]=(tags[t]||0)+1));
+let head='';if(prof){const s=soc(prof);head=`<div class="card" style="padding:12px">${pic(s.banner)}${av(prof)}<h1>${esc(who(prof))}</h1><p>${esc(arroba(prof))} ${esc(s.local)}</p><p>${esc(s.bio||pessoa(prof).bio)}</p><p>${S.posts.filter(p=>p.app===view&&p.autor===prof).length} publicações, ${esc(s.seg||0)} seguidores, ${esc(s.sgd||0)} seguindo</p>${lk('editprof','Editar perfil')}</div>`}
+body=`<div>${lk('prof','Meu perfil','eu')}${lk('dm','Diretas')}${lk('salvos',sec==='salvos'?'Ver tudo':'Salvos')}</div><input id="q2" placeholder="Pesquisar nomes, @ ou assuntos" value="${esc(q2)}">${view==='tw'?'<p>'+Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([t,n])=>lk('tag',esc(t)+' '+n,t)).join('')+'</p>':stories('story')}${head}<div id="feed">${feed()}</div>`}
+$('#view').innerHTML=`<div class="full app" style="${bg}"><header>${lk('back','Voltar')}<h1 style="font-size:1.2em">${esc(c?titulo(c):APPS[view][0])}</h1>${right}</header><div class="scroll">${body}</div>${foot}</div>`;
+if(c){const s=$('#view .scroll');s.scrollTop=s.scrollHeight}};
+const abrir=open;open=k=>{chat=prof=reply=null;sec=q2='';as='eu';abrir(k)};
+function addMsg(c,m){m.id=uid();c.msgs.push(m);if(m.de!=='eu')S.avisos.push({id:'n'+m.id,app:c.app==='wa'?'WhatsApp':'Mensagens',nome:who(m.de),bio:m.tx||'Foto',quando:m.quando})}
+const post=id=>S.posts.find(p=>p.id===id);
+const flip=(id,k)=>{const p=post(id);p[k]=!p[k];save();const y=$('#view .scroll').scrollTop;render();$('#view .scroll').scrollTop=y};
+function postForm(p){const story=['story','status'].includes(p.app);form(story?'Story ou status':'Publicação',[F('autor','Publicar como','select',gente()),F('tx',p.id?'Texto':'Texto (no Twitter, uma linha --- separa uma thread)','textarea'),F('foto','Foto','file'),F('local','Localização ou pessoas marcadas'),F('quando','Data e hora na DR','datetime-local'),...(story?[F('horas','Duração em horas','number'),F('destaque','Destaque','select',['Não','Sim'])]:[F('likes','Curtidas','number'),F('reps','Reposts','number'),F('opcoes','Enquete (opções separadas por ;)')])],{autor:'eu',quando:loc(now()),horas:24,...p},(o,f)=>{addMedia(o,f);o.coments||=[];o.enquete=(o.opcoes||'').split(';').map(x=>x.trim()).filter(Boolean);o.votos||=[];
+if(o.id)S.posts[S.posts.findIndex(x=>x.id===o.id)]=o;else (o.app==='tw'?o.tx.split(/\n---\n/):[o.tx]).forEach((tx,i)=>S.posts.push({...o,tx,id:uid(),quando:loc(new Date(+new Date(o.quando)+i*6e4))}));done()},p.id?lk('delpost','Excluir',p.id):'')}
+Object.assign(A,{
+back(){if(chat)chat=reply=null;else if(prof||sec){prof=null;sec=''}else return A.home();render()},
+chat(id){chat=id;render()},
+newchat(app){if(!S.contatos.length)return toast('Crie um contato primeiro.');form('Nova conversa',[F('nome','Nome do grupo (opcional)'),...S.contatos.map(c=>F(c.id,esc(who(c.id)),'select',['Não','Sim']))],{},o=>{const membros=S.contatos.filter(c=>o[c.id]==='Sim').map(c=>c.id);if(!membros.length)return toast('Marque “Sim” em pelo menos um contato.');chat=uid();S.conversas.push({id:chat,app,nome:o.nome,membros,msgs:[]});done()})},
+send(){const tx=$('#tx').value.trim();if(!tx)return;addMsg(conv(),{de:as,tx,resp:reply,quando:loc(now())});reply=null;done()},
+more(){form('Mensagem',[F('de','Enviar como','select',[['eu','Eu'],...conv().membros.map(i=>[i,esc(who(i))])]),F('tx','Texto ou link','textarea'),F('midia','Foto','file'),F('quando','Quando (futuro agenda)','datetime-local'),F('status','Status','select',['Entregue','Enviada','Lida'])],{de:as,quando:loc(now())},(o,f)=>{addMedia(o,f);addMsg(conv(),o);done()})},
+script(){form('Escrever conversa',[F('t','Uma fala por linha, assim: Eu: oi','textarea')],{},o=>{const c=conv();let t=+now(),fora=0;for(const l of o.t.split('\n').filter(x=>x.trim())){const i=l.indexOf(':'),n=norm(l.slice(0,i).trim()),de=n==='eu'?'eu':c.membros.find(m=>[who(m),pessoa(m).apelido].some(x=>x&&norm(x)===n));if(i<0||!de){fora++;continue}c.msgs.push({id:uid(),de,tx:l.slice(i+1).trim(),quando:loc(new Date(t))});t+=6e4}done();if(fora)toast(fora+' linha(s) ignorada(s): nome não reconhecido.')})},
+msgmenu(id){const m=conv().msgs.find(x=>x.id===id);sheet(`<p>${esc(m.tx)}</p>${['❤️','😂','😮','😢','👍'].map(e=>lk('react',e,id+':'+e)).join('')}${btn('resp','Responder',id)}${btn('editmsg','Editar',id)}${btn('pin',m.fix?'Desafixar':'Fixar',id)}${btn('fwd','Encaminhar',id)}${btn('delmsg','Excluir',id)}`)},
+react(v){const [id,e]=v.split(':'),m=conv().msgs.find(x=>x.id===id);m.reac=m.reac===e?'':e;done()},
+resp(id){reply=id;A.close();render()},noreply(){reply=null;render()},
+pin(id){conv().msgs.forEach(m=>m.fix=m.id===id&&!m.fix);done()},
+editmsg(id){const c=conv(),m=c.msgs.find(x=>x.id===id);form('Editar mensagem',[F('tx','Texto','textarea'),F('quando','Data e hora','datetime-local'),F('status','Status','select',['Entregue','Enviada','Lida'])],m,o=>{Object.assign(m,o);const a=S.avisos.find(x=>x.id==='n'+id);if(a){a.bio=o.tx;a.quando=o.quando}done()})},
+delmsg(id){const c=conv();c.msgs=c.msgs.filter(m=>m.id!==id);S.avisos=S.avisos.filter(a=>a.id!=='n'+id);done()},
+fwd(id){const m=conv().msgs.find(x=>x.id===id);sheet('<h1>Encaminhar para</h1>'+S.conversas.map(c=>btn('fwdto',esc(titulo(c))+' ('+esc(c.app)+')',c.id+':'+id)).join(''))},
+fwdto(v){const [c,id]=v.split(':'),m=conv().msgs.find(x=>x.id===id);S.conversas.find(x=>x.id===c).msgs.push({id:uid(),de:'eu',tx:m.tx,midia:m.midia,enc:true,quando:loc(now())});done();toast('Mensagem encaminhada.')},
+chatopt(){const c=conv();form('Conversa',[F('nome','Nome'),F('foto','Foto','file'),F('fundo','Fundo','file')],c,(o,f)=>{addMedia(o,f);Object.assign(c,o);done()},(c.app==='wa'?btn('call','Ligação de voz','Voz')+btn('call','Chamada de vídeo','Vídeo'):'')+btn('delchat','Excluir conversa'))},
+delchat(){ask('Excluir esta conversa inteira?',()=>{S.conversas=S.conversas.filter(c=>c.id!==chat);chat=null;done()})},
+call(t){const c=conv();sheet(`<h1>${esc(titulo(c))}</h1><p>${esc(t)}: chamada simulada</p><p id="st">Chamando…</p>${btn('answer','Atender')}`)},answer(){$('#st').textContent='Em chamada. Toque em Fechar para encerrar.'},
+newpost(){postForm({app:view})},newstory(app){postForm({app})},editpost(id){postForm({...post(id),opcoes:(post(id).enquete||[]).join(';')})},
+delpost(id){ask('Excluir esta publicação?',()=>{S.posts=S.posts.filter(p=>p.id!==id);done()})},
+story(id){const p=post(id);sheet(`<h1>${esc(who(p.autor))}</h1>${pic(p.foto)}<p style="font-size:1.3em;padding:20px 0">${esc(p.tx)}</p>${btn('editpost','Editar',id)}`)},
+like(id){flip(id,'liked')},saved(id){flip(id,'saved')},repost(id){flip(id,'rep')},
+vote(v){const [id,i]=v.split(':'),p=post(id);p.votos[i]=(p.votos[i]|0)+1;done()},
+quote(id){postForm({app:'tw',cita:id})},
+coment(id){form('Comentar',[F('de','Comentar como','select',gente()),F('tx','Comentário','textarea')],{de:'eu'},o=>{if(o.tx.trim())post(id).coments.push(o);done()})},
+prof(id){prof=id;render()},dm(){sec='dm';prof=null;render()},salvos(){sec=sec?'':'salvos';render()},tag(t){q2=t;render()},
+editprof(){const id=prof;form('Perfil na rede',[F('arroba','Nome de usuário, sem @'),F('bio','Biografia','textarea'),F('local','Localização'),F('banner','Banner','file'),F('seg','Seguidores'),F('sgd','Seguindo')],soc(id),(o,f)=>{addMedia(o,f);S.social[id]=o;done()})}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q2'){q2=e.target.value;$('#feed').innerHTML=feed()}if(e.target.id==='as')as=e.target.value});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tx')A.send()});
+let qtd=0;setInterval(()=>{if(!S||!chat||!NOVOS.includes(view))return;const n=visible().length;if(n!==qtd&&!$('#tx')?.value&&!$('#modal').innerHTML)render();qtd=n},4000);
+let timer,held=false,y0=null,x0=0;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(held){held=false;return}if(b)A[b.dataset.a]?.(b.dataset.id)});
+document.addEventListener('pointerdown',e=>{held=false;const i=e.target.closest('.ic');if(i)timer=setTimeout(()=>{held=true;menu(i.dataset.id)},550);if(e.target.closest('#bar')){y0=e.clientY;x0=e.clientX}});
+['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,()=>clearTimeout(timer),true));
+document.addEventListener('pointerup',e=>{if(y0!==null&&e.clientY-y0>40){const r=$('#phone').getBoundingClientRect();x0>r.left+r.width/2?A.cc():A.notif();held=true;setTimeout(()=>held=false,50)}y0=null});
+document.addEventListener('contextmenu',e=>{const i=e.target.closest('.ic');if(i){e.preventDefault();menu(i.dataset.id)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){query=e.target.value;$('#list').innerHTML=rows(view==='universo'?'registros':view)}const k=e.target.dataset.r;if(k){S.cfg[k]=+e.target.value;$('#dim').style.opacity=(100-S.cfg.brilho)/140;save()}});
+let seen;
+setInterval(()=>{if(!S)return;bar();const n=visible().length;if(n>seen){toast('Nova notificação');if(view==='lock')render()}seen=n},5000);
+(async()=>{try{const r=indexedDB.open('celularDR',1);r.onupgradeneeded=()=>r.result.createObjectStore('dr');db=await req(r)}catch(e){toast('Sem armazenamento: os dados somem ao fechar.')}
+try{meta=JSON.parse(localStorage.getItem('drMeta'))}catch(e){}
+meta||={schema:1,perfis:[]};if(meta.atual){S=await get(meta.atual);if(S){mig(S);save()}}S?render():setup(true)})();
+</script></body></html>
